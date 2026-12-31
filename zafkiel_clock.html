@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>刻刻帝 · Zafkiel — 时崎狂三实时全息古董钟</title>
+  <style>
+    :root {
+      --bg-void: #060103;
+      --bg-crimson: #1d040b;
+      --gold-bright: #fae094;
+      --gold-mid: #d4a145;
+      --gold-deep: #7a4f16;
+      --crimson-glow: #dc143c;
+      --crimson-hot: #ff2e58;
+      --glass-bg: rgba(16, 4, 8, 0.72);
+      --glass-border: rgba(212, 161, 69, 0.34);
+      --text-main: #f8ebd2;
+      --text-muted: rgba(235, 208, 160, 0.72);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 48%, #21050d 0%, #0d0206 52%, #040002 100%);
+      color: var(--text-main);
+      font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, "Times New Roman", serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #zafkielCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    /* Gothic Corner Ornaments */
+    .corner-frame {
+      position: fixed;
+      inset: 14px;
+      pointer-events: none;
+      z-index: 5;
+      border: 1px solid rgba(212, 161, 69, 0.14);
+      border-radius: 14px;
+      transition: opacity 0.4s ease;
+    }
+    .corner-frame::before,
+    .corner-frame::after {
+      content: "";
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-color: rgba(212, 161, 69, 0.55);
+      border-style: solid;
+    }
+    .corner-frame::before {
+      top: -1px; left: -1px;
+      border-width: 2px 0 0 2px;
+      border-top-left-radius: 12px;
+    }
+    .corner-frame::after {
+      bottom: -1px; right: -1px;
+      border-width: 0 2px 2px 0;
+      border-bottom-right-radius: 12px;
+    }
+
+    /* Top Header & Digital Readout */
+    .top-hud {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 10px 24px 9px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 36px rgba(0, 0, 0, 0.6), inset 0 0 18px rgba(220, 20, 60, 0.12);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      max-width: 94vw;
+    }
+
+    .top-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      letter-spacing: 0.24em;
+      color: var(--gold-mid);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .crimson-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--crimson-hot);
+      box-shadow: 0 0 10px var(--crimson-hot);
+      animation: pulseDot 1.6s ease-in-out infinite;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 0.55; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.25); }
+    }
+
+    .digital-row {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      white-space: nowrap;
+    }
+    .digital-time {
+      font-family: "Times New Roman", Georgia, serif;
+      font-size: clamp(20px, 3vw, 28px);
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--gold-bright);
+      text-shadow: 0 0 16px rgba(212, 161, 69, 0.5), 0 0 6px rgba(220, 20, 60, 0.35);
+      font-variant-numeric: tabular-nums;
+    }
+    .digital-ampm {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--crimson-hot);
+      font-weight: 600;
+    }
+    .digital-date {
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+    }
+
+    /* Active Bullet Banner */
+    .bullet-banner {
+      position: fixed;
+      top: 94px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      z-index: 22;
+      padding: 8px 18px;
+      border-radius: 12px;
+      background: rgba(24, 4, 10, 0.86);
+      border: 1px solid rgba(255, 46, 88, 0.52);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 20px rgba(220, 20, 60, 0.25);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      max-width: min(460px, 90vw);
+    }
+    .bullet-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .bullet-banner-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--gold-bright);
+    }
+    .bullet-banner-sub {
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: rgba(255, 214, 214, 0.86);
+      letter-spacing: 0.06em;
+    }
+
+    /* Bottom Dock */
+    .dock-wrap {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      max-width: 95vw;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    /* Twelve Bullets Drawer */
+    .bullet-drawer {
+      display: none;
+      grid-template-columns: repeat(4, minmax(112px, 1fr));
+      gap: 6px;
+      padding: 10px;
+      background: rgba(14, 3, 7, 0.9);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), 0 0 24px rgba(220, 20, 60, 0.16);
+      max-width: min(560px, 94vw);
+      max-height: 44vh;
+      overflow-y: auto;
+    }
+    .bullet-drawer.open { display: grid; }
+
+    .bullet-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 7px 9px;
+      background: rgba(212, 161, 69, 0.07);
+      border: 1px solid rgba(212, 161, 69, 0.24);
+      border-radius: 9px;
+      color: var(--text-main);
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+      font-family: inherit;
+    }
+    .bullet-chip:hover,
+    .bullet-chip.active {
+      background: rgba(220, 20, 60, 0.24);
+      border-color: rgba(255, 77, 109, 0.7);
+      transform: translateY(-1px);
+    }
+    .bullet-chip-top {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: 0.06em;
+    }
+    .bullet-chip-desc {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .dock-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.62);
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      max-width: 94vw;
+      scrollbar-width: none;
+    }
+    .dock-bar::-webkit-scrollbar { display: none; }
+
+    .dock-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(212, 161, 69, 0.26);
+      background: rgba(212, 161, 69, 0.08);
+      color: var(--text-main);
+      font-size: 12px;
+      font-family: inherit;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .dock-btn:hover {
+      background: rgba(212, 161, 69, 0.2);
+      border-color: rgba(250, 224, 148, 0.55);
+      color: #fff;
+    }
+    .dock-btn.active {
+      background: linear-gradient(135deg, rgba(185, 18, 52, 0.72), rgba(130, 14, 38, 0.78));
+      border-color: rgba(255, 86, 118, 0.75);
+      color: var(--gold-bright);
+      box-shadow: 0 0 14px rgba(220, 20, 60, 0.35);
+    }
+
+    /* Hint pill */
+    .clock-hint {
+      font-size: 11px;
+      color: rgba(235, 208, 160, 0.58);
+      letter-spacing: 0.1em;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    /* Zen Mode */
+    body.zen-mode .top-hud,
+    body.zen-mode .dock-wrap,
+    body.zen-mode .corner-frame {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .zen-exit-btn {
+      position: fixed;
+      top: 16px;
+      right: 18px;
+      z-index: 40;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(18, 4, 9, 0.76);
+      border: 1px solid rgba(212, 161, 69, 0.45);
+      color: var(--gold-bright);
+      font-size: 12px;
+      font-family: inherit;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      display: none;
+      backdrop-filter: blur(10px);
+    }
+    body.zen-mode .zen-exit-btn { display: block; transition: opacity 0.45s ease; }
+    body.zen-mode.zen-idle { cursor: none; }
+    body.zen-mode.zen-idle #zafkielCanvas { cursor: none !important; }
+    body.zen-mode.zen-idle .zen-exit-btn { opacity: 0; pointer-events: none; }
+
+    @media (max-width: 640px) {
+      .top-hud { top: 10px; padding: 7px 16px; }
+      .top-title-row { font-size: 10px; letter-spacing: 0.16em; }
+      .digital-date { display: none; }
+      .bullet-banner { top: 76px; }
+      .bullet-drawer { grid-template-columns: repeat(3, minmax(92px, 1fr)); }
+      .dock-wrap { bottom: 10px; }
+      .dock-btn { padding: 5px 10px; font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="zafkielCanvas" aria-label="时崎狂三刻刻帝实时时钟画布"></canvas>
+  <div class="corner-frame" aria-hidden="true"></div>
+
+  <header class="top-hud">
+    <div class="top-title-row">
+      <span class="crimson-dot"></span>
+      <span>天使 · 刻刻帝 ZAFKIEL</span>
+      <span class="crimson-dot"></span>
+    </div>
+    <div class="digital-row">
+      <span id="digitalTime" class="digital-time">00:00:00</span>
+      <span id="digitalAmPm" class="digital-ampm" style="display:none;">AM</span>
+      <span id="digitalDate" class="digital-date">2026年12月31日 星期四</span>
+    </div>
+  </header>
+
+  <div id="bulletBanner" class="bullet-banner" aria-live="polite">
+    <div id="bulletBannerTitle" class="bullet-banner-title"></div>
+    <div id="bulletBannerSub" class="bullet-banner-sub"></div>
+  </div>
+
+  <button id="btnExitZen" class="zen-exit-btn" type="button">退出沉浸挂钟 (ESC)</button>
+
+  <div class="dock-wrap">
+    <div id="bulletDrawer" class="bullet-drawer" role="region" aria-label="刻刻帝十二之弹"></div>
+    <div class="clock-hint">点击表盘罗马数字 I–XII 发动刻刻帝十二之弹</div>
+    <nav class="dock-bar" aria-label="时钟控制栏">
+      <button id="btnBulletDrawer" class="dock-btn active" type="button">十二之弹 ▴</button>
+      <button id="btnTickMode" class="dock-btn" type="button">机械跳秒</button>
+      <button id="btnFormat24" class="dock-btn active" type="button">24小时制</button>
+      <button id="btnSound" class="dock-btn" type="button">钟摆音效：关</button>
+      <button id="btnResetRealTime" class="dock-btn" type="button">归位现实时间</button>
+      <button id="btnSaveWallpaper" class="dock-btn" type="button">保存壁纸</button>
+      <button id="btnZenMode" class="dock-btn" type="button">沉浸挂钟</button>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('zafkielCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const ROMANS = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+      const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+      // Verified 12 Bullets of Zafkiel (1..12 mapped to Roman index)
+      const BULLETS = [
+        { num: 12, roman: 'XII', cn: '十二之弹', hebrew: 'Yud Bet', short: '回到过去', desc: '消耗庞大灵力穿越回过去 · 触发深红十二芒星时空漩涡', effect: 'yudbet' },
+        { num: 1,  roman: 'I',   cn: '一之弹',   hebrew: 'Aleph',   short: '时间加速', desc: '加速目标的时间流逝 · 齿轮与星尘 3.5 倍速疾驰', effect: 'aleph' },
+        { num: 2,  roman: 'II',  cn: '二之弹',   hebrew: 'Bet',     short: '时间减速', desc: '减缓目标的时间流逝 · 齿轮进入 0.2 倍凝滞慢动作', effect: 'bet' },
+        { num: 3,  roman: 'III', cn: '三之弹',   hebrew: 'Gimel',   short: '时间成长', desc: '加快目标成长与岁轮流转 · 绽放鎏金光环脉冲', effect: 'gimel' },
+        { num: 4,  roman: 'IV',  cn: '四之弹',   hebrew: 'Dalet',   short: '时间倒流', desc: '使目标时间倒流回溯 · 指针短时逆转后平滑归位', effect: 'dalet' },
+        { num: 5,  roman: 'V',   cn: '五之弹',   hebrew: 'Hei',     short: '预知未来', desc: '短暂窥视未来片段 · 浮现超前 15 分钟的金色幻影指针', effect: 'hei' },
+        { num: 6,  roman: 'VI',  cn: '六之弹',   hebrew: 'Vav',     short: '意识回溯', desc: '将意识送回过去的自己 · 展开绯红双环回溯光晕', effect: 'vav' },
+        { num: 7,  roman: 'VII', cn: '七之弹',   hebrew: 'Zayin',   short: '时间静止', desc: '暂时冻结目标的时间 · 时钟静止 4 秒后恢复现实时间', effect: 'zayin' },
+        { num: 8,  roman: 'VIII',cn: '八之弹',   hebrew: 'Het',     short: '过去分身', desc: '再现过去的自己 · 显现多重绯红时间残影指针', effect: 'het' },
+        { num: 9,  roman: 'IX',  cn: '九之弹',   hebrew: 'Tet',     short: '跨时共鸣', desc: '与不同时间轴的意识共鸣 · 绽放跨时空星线连结', effect: 'tet' },
+        { num: 10, roman: 'X',   cn: '十之弹',   hebrew: 'Yud',     short: '记忆回溯', desc: '读取目标过去的记忆 · 暗金记忆星尘向心回旋', effect: 'yud' },
+        { num: 11, roman: 'XI',  cn: '十一之弹', hebrew: 'Yud Aleph', short: '跃向未来', desc: '将目标送往未来 · 绽放耀金未来时间涡流', effect: 'yudaleph' }
+      ];
+
+      const state = {
+        width: window.innerWidth,
+        height: window.innerHeight,
+        dpr: Math.min(2, window.devicePixelRatio || 1),
+        cx: 0,
+        cy: 0,
+        radius: 220,
+        sweepSeconds: false,
+        format24: true,
+        soundOn: false,
+        zenMode: false,
+        hoveredIdx: -1,
+        activeBullet: null,
+        effectTimer: 0,
+        effectDuration: 0,
+        gearPhase: 0,
+        gearSpeedMul: 1,
+        timeOffsetMs: 0,
+        targetOffsetMs: 0,
+        frozenDate: null,
+        shockwaves: [],
+        embers: [],
+        shadowWisps: [],
+        handTrails: [],
+        balancePhase: 0,
+        tickParity: 0,
+        lastSecondTick: -1,
+        bannerHideTimer: null,
+        inhaleRings: [],
+        wakeLock: null,
+        zenIdleTimer: null
+      };
+
+      // Build Twelve Bullets Drawer (ordered I..XII)
+      const bulletDrawer = document.getElementById('bulletDrawer');
+      const orderedBullets = [...BULLETS.slice(1), BULLETS[0]];
+      bulletDrawer.innerHTML = orderedBullets.map((b) => {
+        const idx = b.num % 12;
+        return `<button class="bullet-chip" type="button" data-idx="${idx}">
+          <span class="bullet-chip-top">${b.roman} · ${b.cn}</span>
+          <span class="bullet-chip-desc">${b.hebrew} · ${b.short}</span>
+        </button>`;
+      }).join('');
+
+      // Procedural Web Audio Engine (Zero external audio files)
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      }
+
+      // Biquad-Filtered Mechanical Escapement Tick-Tock (bellbind/making-svg-clock + kevin9327/mainspring inspired)
+      function playTickSound(isAccent = false) {
+        if (!state.soundOn || !audioCtx || audioCtx.state !== 'running') return;
+        const now = audioCtx.currentTime;
+        state.tickParity = 1 - state.tickParity;
+        const isTick = state.tickParity === 1;
+
+        const bufLen = Math.floor(audioCtx.sampleRate * 0.022);
+        const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.18));
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buf;
+
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(isAccent ? 2400 : (isTick ? 1850 : 1420), now);
+        bp.Q.setValueAtTime(5.5, now);
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(isAccent ? 0.16 : 0.095, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
+
+        noise.connect(bp);
+        bp.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start(now);
+        noise.stop(now + 0.04);
+      }
+
+      // Procedural Cathedral IR Convolution Reverb (logue/reverb.js inspired)
+      let cathedralReverb = null;
+      function getCathedralReverb(ctx) {
+        if (cathedralReverb) return cathedralReverb;
+        try {
+          const sr = ctx.sampleRate || 44100;
+          const len = Math.floor(sr * 2.3);
+          const buf = ctx.createBuffer(2, len, sr);
+          for (let ch = 0; ch < 2; ch++) {
+            const d = buf.getChannelData(ch);
+            let lp = 0;
+            for (let i = 0; i < len; i++) {
+              const w = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.7);
+              lp = lp * 0.72 + w * 0.28;
+              d[i] = lp;
+            }
+          }
+          const conv = ctx.createConvolver();
+          conv.buffer = buf;
+          cathedralReverb = conv;
+          return conv;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      // Karplus-Strong Metallic Spring Twang + Resonant Cathedral Bell Chime with IR Reverb & Zayin Lowpass
+      function playBulletChime(bulletNum, isFreeze = false) {
+        if (!state.soundOn) return;
+        ensureAudio();
+        if (!audioCtx || audioCtx.state !== 'running') return;
+        const now = audioCtx.currentTime;
+        const baseFreq = 146.83 * Math.pow(2, (bulletNum % 12) / 24);
+
+        const bus = audioCtx.createGain();
+        bus.gain.setValueAtTime(1.0, now);
+        let outNode = bus;
+        if (isFreeze) {
+          const lpf = audioCtx.createBiquadFilter();
+          lpf.type = 'lowpass';
+          lpf.Q.setValueAtTime(3.0, now);
+          lpf.frequency.setValueAtTime(2600, now);
+          lpf.frequency.exponentialRampToValueAtTime(420, now + 1.3);
+          bus.connect(lpf);
+          outNode = lpf;
+        }
+        const dry = audioCtx.createGain();
+        dry.gain.setValueAtTime(0.78, now);
+        outNode.connect(dry);
+        dry.connect(audioCtx.destination);
+
+        const rev = getCathedralReverb(audioCtx);
+        if (rev) {
+          const wet = audioCtx.createGain();
+          wet.gain.setValueAtTime(isFreeze ? 0.45 : 0.34, now);
+          outNode.connect(wet);
+          wet.connect(rev);
+          rev.connect(audioCtx.destination);
+        }
+
+        // 1. Resonant Cathedral Bell inharmonic partials
+        const partials = [
+          { r: 0.5,   a: 0.085, d: 2.3 },
+          { r: 1.0,   a: 0.095, d: 2.0 },
+          { r: 1.189, a: 0.052, d: 1.5 },
+          { r: 1.5,   a: 0.038, d: 1.2 },
+          { r: 2.0,   a: 0.032, d: 0.95 },
+          { r: 2.756, a: 0.020, d: 0.7 }
+        ];
+        partials.forEach((p) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = p.r <= 1.0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(baseFreq * p.r, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(p.a, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + p.d);
+          osc.connect(gain);
+          gain.connect(bus);
+          osc.start(now);
+          osc.stop(now + p.d + 0.05);
+        });
+
+        // 2. Karplus-Strong Plucked Metallic Spring Resonance
+        const sr = audioCtx.sampleRate;
+        const ksLen = Math.floor(sr * 0.65);
+        const period = Math.max(20, Math.floor(sr / (baseFreq * 2)));
+        const ksBuf = audioCtx.createBuffer(1, ksLen, sr);
+        const out = ksBuf.getChannelData(0);
+        for (let i = 0; i < period; i++) out[i] = (Math.random() * 2 - 1) * 0.55;
+        for (let i = period; i < ksLen; i++) {
+          out[i] = 0.496 * (out[i - period] + out[i - period + 1 < ksLen ? i - period + 1 : i - period]);
+        }
+        const ksSrc = audioCtx.createBufferSource();
+        ksSrc.buffer = ksBuf;
+        const ksGain = audioCtx.createGain();
+        ksGain.gain.setValueAtTime(0.08, now);
+        ksGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+        ksSrc.connect(ksGain);
+        ksGain.connect(audioCtx.destination);
+        ksSrc.start(now);
+      }
+
+      // Initialize floating crimson-gold shadow embers
+      function initEmbers() {
+        state.embers = [];
+        for (let i = 0; i < 64; i++) {
+          state.embers.push({
+            x: Math.random() * state.width,
+            y: Math.random() * state.height,
+            vx: (Math.random() - 0.5) * 0.28,
+            vy: -0.18 - Math.random() * 0.52,
+            r: 0.9 + Math.random() * 2.1,
+            gold: Math.random() > 0.48,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+        // Kurumi's Shadow Mist Wisps (SqrtPapere/SmokeGL inspired)
+        state.shadowWisps = [];
+        for (let i = 0; i < 22; i++) {
+          state.shadowWisps.push({
+            ang: (i / 22) * Math.PI * 2,
+            dist: 0.85 + Math.random() * 0.48,
+            speed: (0.06 + Math.random() * 0.14) * (i % 2 === 0 ? 1 : -1),
+            size: 0.18 + Math.random() * 0.22,
+            phase: Math.random() * Math.PI * 2,
+            crimson: Math.random() > 0.42
+          });
+        }
+      }
+
+      function resize() {
+        state.width = window.innerWidth;
+        state.height = window.innerHeight;
+        state.dpr = Math.min(2, window.devicePixelRatio || 1);
+        canvas.width = Math.round(state.width * state.dpr);
+        canvas.height = Math.round(state.height * state.dpr);
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        state.cx = state.width * 0.5;
+        state.cy = state.height * (state.zenMode ? 0.50 : 0.505);
+        const availW = state.width * 0.42;
+        const availH = (state.height - (state.zenMode ? 50 : 225)) * 0.44;
+        state.radius = Math.max(108, Math.min(272, Math.min(availW, availH)));
+        if (!state.embers.length) initEmbers();
+      }
+
+      // Trigger one of the 12 Zafkiel Bullets
+      function triggerBullet(idx) {
+        const b = BULLETS[idx];
+        if (!b) return;
+        state.activeBullet = b;
+        state.effectTimer = 0;
+        state.effectDuration = b.effect === 'zayin' ? 4.2 : 5.5;
+        state.frozenDate = b.effect === 'zayin' ? new Date(Date.now() + state.timeOffsetMs) : null;
+
+        if (b.effect === 'aleph') state.gearSpeedMul = 3.8;
+        else if (b.effect === 'bet') state.gearSpeedMul = 0.2;
+        else if (b.effect === 'dalet') { state.gearSpeedMul = -3.4; state.targetOffsetMs = -900000; }
+        else if (b.effect === 'yudbet') { state.gearSpeedMul = -5.0; state.targetOffsetMs = -3600000; }
+        else if (b.effect === 'yudaleph') { state.gearSpeedMul = 4.6; state.targetOffsetMs = 1800000; }
+        else if (b.effect === 'zayin') state.gearSpeedMul = 0.0;
+        else state.gearSpeedMul = 1.6;
+
+        // Spawn shockwave from the numeral's exact position
+        const ang = (idx * 30 - 90) * Math.PI / 180;
+        const nr = state.radius * 0.77;
+        const nx = state.cx + Math.cos(ang) * nr;
+        const ny = state.cy + Math.sin(ang) * nr;
+        // 4-Beat VFX (Inhale -> Snap -> Contact Cross-Star -> Expand, jonathangu/pixel-vfx-craft inspired)
+        state.inhaleRings.push({ x: nx, y: ny, age: 0, startR: state.radius * 0.34, color: b.effect === 'zayin' ? '#bae6fd' : '#ff2e58' });
+        state.shockwaves.push({ x: nx, y: ny, age: 0, maxR: state.radius * 0.65, color: b.effect === 'zayin' ? '#bae6fd' : '#ff2e58', darkBacked: true });
+        state.shockwaves.push({ x: state.cx, y: state.cy, age: 0, maxR: state.radius * 1.25, color: '#fae094', darkBacked: false });
+
+        // Highlight drawer chip
+        document.querySelectorAll('.bullet-chip').forEach((el) => {
+          el.classList.toggle('active', Number(el.dataset.idx) === idx);
+        });
+
+        // Show Gothic Banner
+        const banner = document.getElementById('bulletBanner');
+        document.getElementById('bulletBannerTitle').textContent = `刻刻帝 · ${b.cn} [${b.hebrew}] — ${b.short}`;
+        document.getElementById('bulletBannerSub').textContent = b.desc;
+        banner.classList.add('visible');
+        clearTimeout(state.bannerHideTimer);
+        state.bannerHideTimer = setTimeout(() => banner.classList.remove('visible'), 4600);
+
+        playBulletChime(b.num, b.effect === 'zayin');
+      }
+
+      function resetToRealTime() {
+        state.activeBullet = null;
+        state.effectTimer = 0;
+        state.effectDuration = 0;
+        state.frozenDate = null;
+        state.gearSpeedMul = 1;
+        state.targetOffsetMs = 0;
+        state.timeOffsetMs = 0;
+        document.querySelectorAll('.bullet-chip').forEach((el) => el.classList.remove('active'));
+        document.getElementById('bulletBanner').classList.remove('visible');
+      }
+
+      // Horological Involute-Curve Antique Brass Gear (sw1227/gear-svg inspired)
+      function drawGear(x, y, outerR, innerR, teeth, angle, fillStyle, strokeStyle) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        const step = (Math.PI * 2) / teeth;
+        const pitchR = (outerR + innerR) * 0.52;
+        ctx.beginPath();
+        for (let i = 0; i < teeth; i++) {
+          const a0 = i * step;
+          const aRoot1 = a0 + step * 0.18;
+          const aPitch1 = a0 + step * 0.27;
+          const aTip1 = a0 + step * 0.37;
+          const aTip2 = a0 + step * 0.63;
+          const aPitch2 = a0 + step * 0.73;
+          const aRoot2 = a0 + step * 0.82;
+          if (i === 0) ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+          else ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+          ctx.lineTo(Math.cos(aRoot1) * innerR, Math.sin(aRoot1) * innerR);
+          ctx.quadraticCurveTo(
+            Math.cos(aPitch1) * pitchR, Math.sin(aPitch1) * pitchR,
+            Math.cos(aTip1) * outerR, Math.sin(aTip1) * outerR
+          );
+          ctx.arc(0, 0, outerR, aTip1, aTip2, false);
+          ctx.quadraticCurveTo(
+            Math.cos(aPitch2) * pitchR, Math.sin(aPitch2) * pitchR,
+            Math.cos(aRoot2) * innerR, Math.sin(aRoot2) * innerR
+          );
+        }
+        ctx.closePath();
+
+        // Cut out spokes (skeletonized clockwork look)
+        const spokeCount = Math.max(4, Math.min(6, Math.round(teeth / 4)));
+        const holeOuter = innerR * 0.76;
+        const holeInner = innerR * 0.28;
+        if (holeOuter > holeInner + 4) {
+          const sStep = (Math.PI * 2) / spokeCount;
+          for (let s = 0; s < spokeCount; s++) {
+            const sa0 = s * sStep + 0.16;
+            const sa1 = (s + 1) * sStep - 0.16;
+            ctx.moveTo(Math.cos(sa0) * holeOuter, Math.sin(sa0) * holeOuter);
+            ctx.arc(0, 0, holeOuter, sa0, sa1, false);
+            ctx.lineTo(Math.cos(sa1) * holeInner, Math.sin(sa1) * holeInner);
+            ctx.arc(0, 0, holeInner, sa1, sa0, true);
+            ctx.closePath();
+          }
+        }
+        ctx.fillStyle = fillStyle;
+        ctx.fill('evenodd');
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Center brass collet + horological ruby jewel pivot
+        const hubR = Math.max(3.5, innerR * 0.17);
+        ctx.beginPath();
+        ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+        ctx.fillStyle = '#fae094';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, 0, hubR * 0.56, 0, Math.PI * 2);
+        ctx.fillStyle = '#dc143c';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 2.5 Hz Oscillating Balance Wheel + Breathing Spiral Hairspring (kevin9327/mainspring inspired)
+      function drawBalanceWheel(x, y, rad, phase) {
+        ctx.save();
+        ctx.translate(x, y);
+        const swing = Math.sin(phase) * 0.85;
+        const breath = 1.0 + Math.sin(phase) * 0.11;
+
+        // Breathing blued-crimson Archimedean hairspring
+        ctx.beginPath();
+        const turns = 3.2;
+        const steps = 64;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const a = t * Math.PI * 2 * turns + swing * 0.25;
+          const r = (rad * 0.14 + t * rad * 0.54) * (1 + (breath - 1) * t);
+          const px = Math.cos(a) * r, py = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = 'rgba(255, 72, 110, 0.65)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        // Oscillating gilded balance rim with timing screws
+        ctx.rotate(swing);
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(250, 224, 148, 0.78)';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // 3 balance spokes
+        for (let k = 0; k < 3; k++) {
+          const ka = (k * Math.PI * 2) / 3;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(ka) * rad, Math.sin(ka) * rad);
+          ctx.strokeStyle = 'rgba(212, 161, 69, 0.65)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+        // Ruby cap jewel
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(2.6, rad * 0.16), 0, Math.PI * 2);
+        ctx.fillStyle = '#ff2e58';
+        ctx.fill();
+        ctx.strokeStyle = '#fae094';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Authentic Zafkiel Flintlock Pistol Hour Hand (Short Hand)
+      function drawFlintlockHourHand(angle, R, alpha = 1) {
+        ctx.save();
+        ctx.translate(state.cx, state.cy);
+        ctx.rotate(angle);
+        ctx.globalAlpha = alpha;
+
+        const len = R * 0.54;
+        const grad = ctx.createLinearGradient(0, 20, 0, -len);
+        grad.addColorStop(0, '#6e3f10');
+        grad.addColorStop(0.28, '#c89238');
+        grad.addColorStop(0.75, '#fae094');
+        grad.addColorStop(1, '#fff5d6');
+
+        ctx.shadowColor = 'rgba(220, 20, 60, 0.55)';
+        ctx.shadowBlur = 12;
+
+        // Curved flintlock grip / buttstock
+        ctx.beginPath();
+        ctx.moveTo(-4.5, 16);
+        ctx.quadraticCurveTo(-13, 30, -8, 42);
+        ctx.quadraticCurveTo(-1, 46, 5, 36);
+        ctx.quadraticCurveTo(7, 24, 4.5, 14);
+        ctx.closePath();
+        ctx.fillStyle = '#8b1e34';
+        ctx.fill();
+        ctx.strokeStyle = '#fae094';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Ornate lock plate & trigger guard
+        ctx.beginPath();
+        ctx.ellipse(-7, 10, 5.5, 9, 0.25, 0, Math.PI * 2);
+        ctx.strokeStyle = '#d4a145';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Tapered antique barrel pointing to the hour
+        ctx.beginPath();
+        ctx.moveTo(-5.2, 16);
+        ctx.lineTo(-3.6, -len * 0.72);
+        ctx.lineTo(-6.2, -len * 0.78);
+        ctx.lineTo(0, -len);
+        ctx.lineTo(6.2, -len * 0.78);
+        ctx.lineTo(3.6, -len * 0.72);
+        ctx.lineTo(5.2, 16);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = '#5a320b';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Crimson energy groove along barrel
+        ctx.beginPath();
+        ctx.moveTo(0, 6);
+        ctx.lineTo(0, -len * 0.74);
+        ctx.strokeStyle = 'rgba(255, 46, 88, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // Authentic Zafkiel Long Musket Minute Hand (Long Hand)
+      function drawMusketMinuteHand(angle, R, alpha = 1) {
+        ctx.save();
+        ctx.translate(state.cx, state.cy);
+        ctx.rotate(angle);
+        ctx.globalAlpha = alpha;
+
+        const len = R * 0.78;
+        const grad = ctx.createLinearGradient(0, 28, 0, -len);
+        grad.addColorStop(0, '#5e340c');
+        grad.addColorStop(0.25, '#c9933b');
+        grad.addColorStop(0.7, '#fae094');
+        grad.addColorStop(1, '#ffffff');
+
+        ctx.shadowColor = 'rgba(250, 224, 148, 0.45)';
+        ctx.shadowBlur = 14;
+
+        // Slender musket buttstock
+        ctx.beginPath();
+        ctx.moveTo(-3.8, 12);
+        ctx.lineTo(-8.5, 48);
+        ctx.quadraticCurveTo(0, 56, 7.5, 47);
+        ctx.lineTo(3.8, 12);
+        ctx.closePath();
+        ctx.fillStyle = '#591222';
+        ctx.fill();
+        ctx.strokeStyle = '#e5b864';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        // Long slender musket barrel + gothic spear sight
+        ctx.beginPath();
+        ctx.moveTo(-3.6, 14);
+        ctx.lineTo(-2.3, -len * 0.82);
+        ctx.lineTo(-5.2, -len * 0.86);
+        ctx.lineTo(0, -len);
+        ctx.lineTo(5.2, -len * 0.86);
+        ctx.lineTo(2.3, -len * 0.82);
+        ctx.lineTo(3.6, 14);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = '#4f2c0a';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+
+        // Decorative barrel bands
+        [-len * 0.25, -len * 0.5, -len * 0.72].forEach((by) => {
+          ctx.fillStyle = '#ff2e58';
+          ctx.fillRect(-3.2, by, 6.4, 2.2);
+        });
+
+        ctx.restore();
+      }
+
+      // Slender Crimson-Gold Second Hand
+      function drawSecondHand(angle, R) {
+        ctx.save();
+        ctx.translate(state.cx, state.cy);
+        ctx.rotate(angle);
+        ctx.shadowColor = 'rgba(255, 46, 88, 0.8)';
+        ctx.shadowBlur = 10;
+
+        ctx.beginPath();
+        ctx.moveTo(0, R * 0.22);
+        ctx.lineTo(0, -R * 0.84);
+        ctx.strokeStyle = '#ff365e';
+        ctx.lineWidth = 1.7;
+        ctx.stroke();
+
+        // Counterweight crescent & gold tip
+        ctx.beginPath();
+        ctx.arc(0, R * 0.16, 4.5, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fae094';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, -R * 0.84, 2.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#fae094';
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // Main Render Loop
+      let lastFrameMs = performance.now();
+      function render(nowMs) {
+        const dt = Math.min(0.05, (nowMs - lastFrameMs) / 1000);
+        lastFrameMs = nowMs;
+
+        // Update active time-bullet lifecycle
+        if (state.activeBullet) {
+          state.effectTimer += dt;
+          if (state.effectTimer >= state.effectDuration) {
+            state.activeBullet = null;
+            state.frozenDate = null;
+            state.gearSpeedMul = 1;
+            state.targetOffsetMs = 0;
+            document.querySelectorAll('.bullet-chip').forEach((el) => el.classList.remove('active'));
+          }
+        }
+        state.timeOffsetMs += (state.targetOffsetMs - state.timeOffsetMs) * Math.min(1, dt * 4.5);
+        state.gearPhase += dt * 0.36 * state.gearSpeedMul;
+        state.balancePhase += dt * Math.PI * 5.0 * (state.gearSpeedMul === 0 ? 0 : Math.max(0.25, Math.min(2.5, Math.abs(state.gearSpeedMul))));
+
+        const displayDate = state.frozenDate ? state.frozenDate : new Date(Date.now() + state.timeOffsetMs);
+        const h = displayDate.getHours();
+        const m = displayDate.getMinutes();
+        const s = displayDate.getSeconds();
+        const ms = displayDate.getMilliseconds();
+
+        // Mechanical tick sound once per second
+        if (s !== state.lastSecondTick && !state.frozenDate) {
+          state.lastSecondTick = s;
+          playTickSound(s === 0);
+        }
+
+        // Update Digital Readout
+        const dH = state.format24 ? h : ((h % 12) || 12);
+        document.getElementById('digitalTime').textContent =
+          `${String(dH).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        const ampmEl = document.getElementById('digitalAmPm');
+        if (state.format24) {
+          ampmEl.style.display = 'none';
+        } else {
+          ampmEl.style.display = 'inline';
+          ampmEl.textContent = h >= 12 ? 'PM' : 'AM';
+        }
+        document.getElementById('digitalDate').textContent =
+          `${displayDate.getFullYear()}年${String(displayDate.getMonth() + 1).padStart(2, '0')}月${String(displayDate.getDate()).padStart(2, '0')}日 ${WEEKDAYS[displayDate.getDay()]}`;
+
+        const W = state.width, H = state.height, cx = state.cx, cy = state.cy, R = state.radius;
+
+        // Background Crimson-Obsidian Void
+        const bgGrad = ctx.createRadialGradient(cx, cy, R * 0.15, cx, cy, Math.max(W, H) * 0.72);
+        const isFrozen = state.activeBullet && state.activeBullet.effect === 'zayin';
+        bgGrad.addColorStop(0, isFrozen ? '#2a0b16' : '#260610');
+        bgGrad.addColorStop(0.5, isFrozen ? '#110409' : '#100207');
+        bgGrad.addColorStop(1, '#040002');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Floating Crimson & Gold Embers
+        const emberMul = state.gearSpeedMul === 0 ? 0.04 : Math.max(0.25, Math.abs(state.gearSpeedMul));
+        ctx.save();
+        for (let i = 0; i < state.embers.length; i++) {
+          const e = state.embers[i];
+          e.x += e.vx * emberMul;
+          e.y += e.vy * emberMul;
+          e.phase += dt * 2.2;
+          if (e.y < -10) { e.y = H + 10; e.x = Math.random() * W; }
+          if (e.x < -10) e.x = W + 10;
+          if (e.x > W + 10) e.x = -10;
+          const a = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(e.phase));
+          ctx.globalAlpha = a;
+          ctx.fillStyle = e.gold ? '#fae094' : '#ff2e58';
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Kurumi's Shadow Mist Wisps coiling behind Zafkiel (SqrtPapere/SmokeGL inspired)
+        ctx.save();
+        const wispIntensity = state.activeBullet ? 1.55 : 1.0;
+        for (let i = 0; i < state.shadowWisps.length; i++) {
+          const w = state.shadowWisps[i];
+          w.ang += dt * w.speed * emberMul;
+          w.phase += dt * 1.4;
+          const wr = R * (w.dist + 0.06 * Math.sin(w.phase));
+          const wx = cx + Math.cos(w.ang) * wr;
+          const wy = cy + Math.sin(w.ang) * wr;
+          const rad = R * w.size * (0.9 + 0.15 * Math.cos(w.phase));
+          const wg = ctx.createRadialGradient(wx, wy, 2, wx, wy, rad);
+          if (w.crimson) {
+            wg.addColorStop(0, `rgba(195, 18, 52, ${(0.16 * wispIntensity).toFixed(3)})`);
+            wg.addColorStop(0.5, 'rgba(42, 4, 14, 0.10)');
+          } else {
+            wg.addColorStop(0, `rgba(212, 161, 69, ${(0.10 * wispIntensity).toFixed(3)})`);
+            wg.addColorStop(0.5, 'rgba(26, 6, 12, 0.08)');
+          }
+          wg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = wg;
+          ctx.beginPath();
+          ctx.arc(wx, wy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Outer Spirit Halo Glow behind Zafkiel
+        const auraR = R * (1.28 + 0.03 * Math.sin(nowMs * 0.002));
+        const auraGrad = ctx.createRadialGradient(cx, cy, R * 0.72, cx, cy, auraR);
+        auraGrad.addColorStop(0, 'rgba(220, 20, 60, 0.34)');
+        auraGrad.addColorStop(0.55, 'rgba(180, 120, 35, 0.14)');
+        auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = auraGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 12 Outer Gothic Baroque Finials around the Bezel
+        ctx.save();
+        ctx.translate(cx, cy);
+        for (let i = 0; i < 12; i++) {
+          ctx.save();
+          ctx.rotate((i * 30) * Math.PI / 180);
+          ctx.beginPath();
+          ctx.moveTo(-R * 0.045, -R * 0.99);
+          ctx.quadraticCurveTo(0, -R * 1.13, R * 0.045, -R * 0.99);
+          ctx.lineTo(0, -R * 1.07);
+          ctx.closePath();
+          ctx.fillStyle = '#d4a145';
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(0, -R * 1.09, R * 0.017, 0, Math.PI * 2);
+          ctx.fillStyle = '#fae094';
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // Outer Antique Gold Bezel Ring
+        const bezelGrad = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+        bezelGrad.addColorStop(0, '#fae094');
+        bezelGrad.addColorStop(0.32, '#c89238');
+        bezelGrad.addColorStop(0.65, '#734812');
+        bezelGrad.addColorStop(1, '#f4d37e');
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx.fillStyle = '#0e0307';
+        ctx.fill();
+        ctx.lineWidth = Math.max(6, R * 0.042);
+        ctx.strokeStyle = bezelGrad;
+        ctx.stroke();
+
+        // Inner Crimson-Velvet Chapter Ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * 0.945, 0, Math.PI * 2);
+        const dialGrad = ctx.createRadialGradient(cx, cy, R * 0.08, cx, cy, R * 0.95);
+        dialGrad.addColorStop(0, '#18050b');
+        dialGrad.addColorStop(0.6, '#230710');
+        dialGrad.addColorStop(0.86, '#140308');
+        dialGrad.addColorStop(1, '#090104');
+        ctx.fillStyle = dialGrad;
+        ctx.fill();
+
+        // Parametric Guilloché Engine-Turning Rosette (prabinpebam/guilloche inspired)
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.beginPath();
+        const gOuter = R * 0.865;
+        const gSteps = 180;
+        for (let gi = 0; gi <= gSteps; gi++) {
+          const t = (gi / gSteps) * Math.PI * 2;
+          const wave = Math.sin(t * 24) * (R * 0.016) + Math.cos(t * 12) * (R * 0.008);
+          const gr = gOuter - R * 0.10 + wave;
+          const gx = Math.cos(t) * gr, gy = Math.sin(t) * gr;
+          if (gi === 0) ctx.moveTo(gx, gy);
+          else ctx.lineTo(gx, gy);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = 'rgba(212, 161, 69, 0.13)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+
+        // 12 Thermally-Blued Watchmaker Screws around Bridge Ring
+        for (let si = 0; si < 12; si++) {
+          const sa = (si * 30 - 75) * Math.PI / 180;
+          const sx = Math.cos(sa) * R * 0.63;
+          const sy = Math.sin(sa) * R * 0.63;
+          ctx.save();
+          ctx.translate(sx, sy);
+          const sR = Math.max(2.2, R * 0.0115);
+          const sg = ctx.createRadialGradient(-sR * 0.3, -sR * 0.3, 0.3, 0, 0, sR);
+          sg.addColorStop(0, '#93c5fd');
+          sg.addColorStop(0.5, '#2563eb');
+          sg.addColorStop(1, '#1e3a8a');
+          ctx.beginPath(); ctx.arc(0, 0, sR, 0, Math.PI * 2);
+          ctx.fillStyle = sg; ctx.fill();
+          ctx.strokeStyle = 'rgba(250, 224, 148, 0.55)'; ctx.lineWidth = 0.6; ctx.stroke();
+          ctx.rotate(-0.55 + si * 0.48);
+          ctx.beginPath(); ctx.moveTo(-sR * 0.72, 0); ctx.lineTo(sR * 0.72, 0);
+          ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)'; ctx.lineWidth = 0.7; ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // Decorative Concentric Gold Filigree Rings
+        [0.92, 0.88, 0.65, 0.61].forEach((frac, idx) => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, R * frac, 0, Math.PI * 2);
+          ctx.strokeStyle = idx % 2 === 0 ? 'rgba(250, 224, 148, 0.65)' : 'rgba(212, 161, 69, 0.32)';
+          ctx.lineWidth = idx === 0 ? 1.8 : 1.05;
+          ctx.stroke();
+        });
+
+        // 60 Precision Minute / Second Ticks
+        ctx.save();
+        ctx.translate(cx, cy);
+        for (let i = 0; i < 60; i++) {
+          const isHour = i % 5 === 0;
+          const a = (i * 6 - 90) * Math.PI / 180;
+          const r1 = R * (isHour ? 0.88 : 0.90);
+          const r2 = R * 0.925;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+          ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+          ctx.strokeStyle = isHour ? '#fae094' : 'rgba(212, 161, 69, 0.5)';
+          ctx.lineWidth = isHour ? 2.1 : 1;
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Skeletonized Center Window: 5 Interlocking Rotating Antique Brass Gears
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * 0.60, 0, Math.PI * 2);
+        ctx.clip();
+
+        const gFill1 = 'rgba(186, 134, 48, 0.34)';
+        const gFill2 = 'rgba(138, 92, 26, 0.38)';
+        const gStroke = 'rgba(250, 224, 148, 0.52)';
+        const p = state.gearPhase;
+
+        drawGear(cx, cy, R * 0.52, R * 0.45, 24, p * 0.45, 'rgba(120, 76, 20, 0.24)', 'rgba(212, 161, 69, 0.38)');
+        drawGear(cx - R * 0.25, cy - R * 0.21, R * 0.26, R * 0.21, 14, -p * 1.15, gFill1, gStroke);
+        drawGear(cx + R * 0.26, cy - R * 0.16, R * 0.22, R * 0.175, 12, p * 1.35, gFill2, gStroke);
+        drawGear(cx + R * 0.18, cy + R * 0.25, R * 0.27, R * 0.22, 15, -p * 1.05, gFill1, gStroke);
+        drawGear(cx - R * 0.22, cy + R * 0.22, R * 0.19, R * 0.15, 10, p * 1.6, gFill2, gStroke);
+        // 2.5 Hz Breathing Balance Wheel & Spiral Hairspring in lower-left escapement window
+        drawBalanceWheel(cx - R * 0.22, cy + R * 0.22, R * 0.145, state.balancePhase);
+
+        // Swirling Crimson-Gold Temporal Vortex during Yud Bet / Yud Aleph / Dalet (MisterPrada/vortex-glass-sphere inspired)
+        if (state.activeBullet && (state.activeBullet.effect === 'yudbet' || state.activeBullet.effect === 'yudaleph' || state.activeBullet.effect === 'dalet')) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          const vDir = state.activeBullet.effect === 'yudaleph' ? 1 : -1;
+          const vPhase = nowMs * 0.0042 * vDir;
+          const isFuture = state.activeBullet.effect === 'yudaleph';
+          for (let arm = 0; arm < 6; arm++) {
+            ctx.beginPath();
+            const baseA = (arm * Math.PI) / 3 + vPhase;
+            for (let t = 0; t <= 28; t++) {
+              const u = t / 28;
+              const vr = R * 0.06 + u * R * 0.54;
+              const va = baseA + u * 2.6 * vDir;
+              const vx = Math.cos(va) * vr, vy = Math.sin(va) * vr;
+              if (t === 0) ctx.moveTo(vx, vy);
+              else ctx.lineTo(vx, vy);
+            }
+            ctx.strokeStyle = isFuture
+              ? (arm % 2 === 0 ? 'rgba(250, 224, 148, 0.52)' : 'rgba(255, 178, 92, 0.34)')
+              : (arm % 2 === 0 ? 'rgba(255, 46, 88, 0.58)' : 'rgba(250, 224, 148, 0.36)');
+            ctx.lineWidth = 2.0;
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Sacred 12-pointed Zafkiel Inner Star Geometry
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(p * 0.12);
+        ctx.beginPath();
+        for (let i = 0; i < 12; i++) {
+          const a1 = (i * 30) * Math.PI / 180;
+          const a2 = ((i + 5) * 30) * Math.PI / 180;
+          ctx.moveTo(Math.cos(a1) * R * 0.57, Math.sin(a1) * R * 0.57);
+          ctx.lineTo(Math.cos(a2) * R * 0.57, Math.sin(a2) * R * 0.57);
+        }
+        ctx.strokeStyle = (state.activeBullet && state.activeBullet.effect === 'yudbet')
+          ? 'rgba(255, 46, 88, 0.55)'
+          : 'rgba(212, 161, 69, 0.2)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.restore(); // end inner clip
+
+        // 6 o'clock Astronomical Real-Time Lunar Phase Subdial (suncalc + horologist inspired)
+        {
+          const synodic = 29.53058867;
+          const refMs = Date.UTC(2000, 0, 6, 18, 14, 0);
+          const days = (displayDate.getTime() - refMs) / 86400000;
+          const lunarPhase = (((days % synodic) + synodic) % synodic) / synodic;
+          const mpX = cx, mpY = cy + R * 0.355, mpR = R * 0.112;
+          ctx.save();
+          ctx.beginPath(); ctx.arc(mpX, mpY, mpR, 0, Math.PI * 2);
+          const skyG = ctx.createRadialGradient(mpX, mpY - mpR * 0.3, 1, mpX, mpY, mpR);
+          skyG.addColorStop(0, '#16203e');
+          skyG.addColorStop(1, '#060814');
+          ctx.fillStyle = skyG; ctx.fill();
+          ctx.clip();
+          ctx.fillStyle = 'rgba(250, 224, 148, 0.78)';
+          [[-0.55, -0.4], [0.58, -0.35], [-0.42, 0.48], [0.46, 0.42], [0.05, -0.65]].forEach(([ox, oy]) => {
+            ctx.beginPath(); ctx.arc(mpX + ox * mpR, mpY + oy * mpR, Math.max(0.8, R * 0.004), 0, Math.PI * 2); ctx.fill();
+          });
+          const moonR = mpR * 0.56;
+          ctx.beginPath(); ctx.arc(mpX, mpY, moonR, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(26, 34, 56, 0.85)'; ctx.fill();
+          const waxing = lunarPhase <= 0.5;
+          const illum = Math.cos(lunarPhase * Math.PI * 2);
+          ctx.beginPath();
+          ctx.arc(mpX, mpY, moonR, -Math.PI / 2, Math.PI / 2, !waxing);
+          ctx.ellipse(mpX, mpY, Math.abs(illum) * moonR, moonR, 0, Math.PI / 2, -Math.PI / 2, (waxing ? illum < 0 : illum > 0));
+          ctx.closePath();
+          const mGrad = ctx.createRadialGradient(mpX - moonR * 0.2, mpY - moonR * 0.2, 1, mpX, mpY, moonR);
+          mGrad.addColorStop(0, '#fff7d6');
+          mGrad.addColorStop(0.65, '#f2c86b');
+          mGrad.addColorStop(1, '#c68d2e');
+          ctx.fillStyle = mGrad; ctx.fill();
+          ctx.restore();
+          ctx.beginPath(); ctx.arc(mpX, mpY, mpR, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(250, 224, 148, 0.68)'; ctx.lineWidth = 1.4; ctx.stroke();
+        }
+
+        // Roman Numerals I - XII with Embossed Cardinal Hierarchy (jlnMldnvc/m-nj1-analog-clock inspired)
+        const numR = R * 0.765;
+        const baseFontSize = Math.max(15, Math.round(R * 0.13));
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let i = 0; i < 12; i++) {
+          const isCardinal = i % 3 === 0;
+          const fontSize = isCardinal ? Math.round(baseFontSize * 1.12) : baseFontSize;
+          ctx.font = `700 ${fontSize}px "Times New Roman", Georgia, serif`;
+          const ang = (i * 30 - 90) * Math.PI / 180;
+          const nx = cx + Math.cos(ang) * numR;
+          const ny = cy + Math.sin(ang) * numR;
+          const isHovered = state.hoveredIdx === i;
+          const isActive = state.activeBullet && (state.activeBullet.num % 12) === i;
+
+          ctx.save();
+          ctx.translate(nx, ny);
+          ctx.rotate(ang + Math.PI / 2);
+
+          if (isHovered || isActive) {
+            ctx.beginPath();
+            ctx.arc(0, 0, fontSize * 0.85, 0, Math.PI * 2);
+            ctx.fillStyle = isActive ? 'rgba(220, 20, 60, 0.42)' : 'rgba(212, 161, 69, 0.24)';
+            ctx.fill();
+            ctx.shadowColor = isActive ? '#ff2e58' : '#fae094';
+            ctx.shadowBlur = 16;
+          } else {
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+            ctx.shadowBlur = 6;
+          }
+
+          ctx.fillStyle = isActive ? '#fff2cc' : (isHovered ? '#fae094' : (isCardinal ? '#f7d886' : '#d9ab54'));
+          ctx.fillText(ROMANS[i], 0, 1);
+          ctx.restore();
+        }
+
+        // Compute Exact Angles with 5 Hz Mechanical Escapement Micro-Overshoot (kevin9327/mainspring inspired)
+        const rawSec = s + ms / 1000;
+        let secVal;
+        if (state.sweepSeconds) {
+          secVal = rawSec;
+        } else {
+          // 5 beats/sec (18,000 A/h) with crisp damped spring micro-overshoot
+          const beat = rawSec * 5.0;
+          const step = Math.floor(beat);
+          const u = beat - step;
+          const impulse = u < 0.32 ? (1.0 - Math.exp(-u * 16.0) * Math.cos(u * 26.0)) : 1.0;
+          secVal = (step + impulse) / 5.0;
+        }
+        const minVal = m + rawSec / 60;
+        const hourVal = (h % 12) + minVal / 60;
+
+        const hourAng = (hourVal * 30) * Math.PI / 180;
+        const minAng = (minVal * 6) * Math.PI / 180;
+        const secAng = (secVal * 6) * Math.PI / 180;
+
+        // Record & Render Motion-Trail Afterimages during Time Bullets (gnikoloff/text-trail-effect inspired)
+        const isFastBullet = state.activeBullet && ['aleph', 'dalet', 'yudbet', 'yudaleph', 'het'].includes(state.activeBullet.effect);
+        if (isFastBullet) {
+          state.handTrails.push({ h: hourAng, m: minAng, s: secAng });
+          if (state.handTrails.length > 7) state.handTrails.shift();
+        } else if (state.handTrails.length > 0) {
+          state.handTrails.shift();
+        }
+        for (let ti = 0; ti < state.handTrails.length; ti++) {
+          const tr = state.handTrails[ti];
+          const a = ((ti + 1) / (state.handTrails.length + 1)) * 0.24;
+          drawFlintlockHourHand(tr.h, R, a);
+          drawMusketMinuteHand(tr.m, R, a);
+        }
+
+        // Special Bullet Phantom Hands (V · Hei future preview / VIII · Het clones)
+        if (state.activeBullet && state.activeBullet.effect === 'hei') {
+          drawMusketMinuteHand(minAng + 15 * 6 * Math.PI / 180, R, 0.32);
+        } else if (state.activeBullet && state.activeBullet.effect === 'het') {
+          drawFlintlockHourHand(hourAng - 0.16, R, 0.28);
+          drawMusketMinuteHand(minAng - 0.22, R, 0.26);
+          drawMusketMinuteHand(minAng + 0.18, R, 0.22);
+        }
+
+        // Draw Authentic Zafkiel Hands
+        drawFlintlockHourHand(hourAng, R, 1);
+        drawMusketMinuteHand(minAng, R, 1);
+        drawSecondHand(secAng, R);
+
+        // Central Crimson-Gold Jewel Boss
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(7, R * 0.044), 0, Math.PI * 2);
+        const hubGrad = ctx.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, R * 0.044);
+        hubGrad.addColorStop(0, '#ff6b86');
+        hubGrad.addColorStop(0.55, '#b80f30');
+        hubGrad.addColorStop(1, '#4a0513');
+        ctx.fillStyle = hubGrad;
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = '#fae094';
+        ctx.stroke();
+        ctx.restore();
+
+        // 4-Beat Dark-Backed Inhale Contraction Rings & 4-Point Specular Contact Cross-Star (pixel-vfx-craft inspired)
+        for (let i = state.inhaleRings.length - 1; i >= 0; i--) {
+          const ir = state.inhaleRings[i];
+          ir.age += dt * 2.4;
+          if (ir.age >= 1) { state.inhaleRings.splice(i, 1); continue; }
+          ctx.save();
+          if (ir.age < 0.45) {
+            const u = ir.age / 0.45;
+            const curR = ir.startR * (1 - u * 0.85);
+            // Dark-backing contrast ring first
+            ctx.beginPath(); ctx.arc(ir.x, ir.y, curR, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(10, 0, 4, 0.72)'; ctx.lineWidth = 5.5 * (1 - u * 0.4); ctx.stroke();
+            ctx.strokeStyle = ir.color; ctx.globalAlpha = 0.85 * Math.sin(u * Math.PI);
+            ctx.lineWidth = 2.2; ctx.stroke();
+          } else {
+            // Snap 4-point specular cross-star
+            const u = (ir.age - 0.45) / 0.55;
+            const arm = (1 - u) * state.radius * 0.22;
+            ctx.translate(ir.x, ir.y);
+            ctx.globalAlpha = (1 - u) * 0.92;
+            ctx.fillStyle = '#fff9e6';
+            ctx.beginPath();
+            ctx.moveTo(0, -arm); ctx.lineTo(arm * 0.14, -arm * 0.14);
+            ctx.lineTo(arm, 0); ctx.lineTo(arm * 0.14, arm * 0.14);
+            ctx.lineTo(0, arm); ctx.lineTo(-arm * 0.14, arm * 0.14);
+            ctx.lineTo(-arm, 0); ctx.lineTo(-arm * 0.14, -arm * 0.14);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Shockwave Ripples from Fired Bullets (with Dark-Backing Contrast Sandwich)
+        for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+          const sw = state.shockwaves[i];
+          sw.age += dt * 1.15;
+          if (sw.age >= 1) { state.shockwaves.splice(i, 1); continue; }
+          const curR = 10 + sw.age * sw.maxR;
+          const fade = (1 - sw.age) * (1 - sw.age);
+          ctx.save();
+          if (sw.darkBacked) {
+            ctx.beginPath();
+            ctx.arc(sw.x, sw.y, curR, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(8, 1, 4, 0.55)';
+            ctx.globalAlpha = fade * 0.85;
+            ctx.lineWidth = 6.0 * (1 - sw.age * 0.5);
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, curR, 0, Math.PI * 2);
+          ctx.strokeStyle = sw.color;
+          ctx.globalAlpha = fade * 0.82;
+          ctx.lineWidth = 2.5 * (1 - sw.age * 0.5);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        requestAnimationFrame(render);
+      }
+
+      // Hit-test Roman Numerals I..XII on the Clock Face
+      function hitTestNumeral(clientX, clientY) {
+        const numR = state.radius * 0.765;
+        const hitR = Math.max(22, state.radius * 0.14);
+        for (let i = 0; i < 12; i++) {
+          const ang = (i * 30 - 90) * Math.PI / 180;
+          const nx = state.cx + Math.cos(ang) * numR;
+          const ny = state.cy + Math.sin(ang) * numR;
+          if (Math.hypot(clientX - nx, clientY - ny) <= hitR) return i;
+        }
+        return -1;
+      }
+
+      canvas.addEventListener('pointermove', (e) => {
+        state.hoveredIdx = hitTestNumeral(e.clientX, e.clientY);
+        canvas.style.cursor = state.hoveredIdx >= 0 ? 'pointer' : 'default';
+      });
+
+      canvas.addEventListener('pointerleave', () => { state.hoveredIdx = -1; });
+
+      canvas.addEventListener('click', (e) => {
+        ensureAudio();
+        const idx = hitTestNumeral(e.clientX, e.clientY);
+        if (idx >= 0) {
+          triggerBullet(idx);
+        } else {
+          // Gentle golden ripple anywhere on the dial
+          state.shockwaves.push({ x: e.clientX, y: e.clientY, age: 0, maxR: 70, color: '#fae094' });
+        }
+      });
+
+      // UI Controls Wiring
+      bulletDrawer.addEventListener('click', (e) => {
+        const chip = e.target.closest('.bullet-chip');
+        if (!chip) return;
+        ensureAudio();
+        triggerBullet(Number(chip.dataset.idx));
+      });
+
+      document.getElementById('btnBulletDrawer').addEventListener('click', (e) => {
+        const open = bulletDrawer.classList.toggle('open');
+        e.currentTarget.classList.toggle('active', open);
+        e.currentTarget.textContent = open ? '收起弹匣 ▾' : '十二之弹 ▴';
+      });
+
+      document.getElementById('btnTickMode').addEventListener('click', (e) => {
+        state.sweepSeconds = !state.sweepSeconds;
+        e.currentTarget.classList.toggle('active', state.sweepSeconds);
+        e.currentTarget.textContent = state.sweepSeconds ? '丝滑扫秒' : '机械跳秒';
+      });
+
+      document.getElementById('btnFormat24').addEventListener('click', (e) => {
+        state.format24 = !state.format24;
+        e.currentTarget.classList.toggle('active', state.format24);
+        e.currentTarget.textContent = state.format24 ? '24小时制' : '12小时制';
+      });
+
+      document.getElementById('btnSound').addEventListener('click', (e) => {
+        state.soundOn = !state.soundOn;
+        if (state.soundOn) ensureAudio();
+        e.currentTarget.classList.toggle('active', state.soundOn);
+        e.currentTarget.textContent = state.soundOn ? '钟摆音效：开' : '钟摆音效：关';
+        if (state.soundOn) playTickSound(true);
+      });
+
+      document.getElementById('btnResetRealTime').addEventListener('click', () => {
+        resetToRealTime();
+        state.shockwaves.push({ x: state.cx, y: state.cy, age: 0, maxR: state.radius * 1.1, color: '#fae094' });
+      });
+
+      // Screen Wake Lock + Zen Idle Auto-Hide (simplysandeepp/Liquid-Onyx-Clock + rajin-khan/bareclock inspired)
+      async function syncWakeLock(enable) {
+        try {
+          if (enable && navigator.wakeLock && navigator.wakeLock.request) {
+            if (!state.wakeLock) state.wakeLock = await navigator.wakeLock.request('screen');
+          } else if (!enable && state.wakeLock) {
+            await state.wakeLock.release();
+            state.wakeLock = null;
+          }
+        } catch (err) {
+          state.wakeLock = null;
+        }
+      }
+
+      function bumpZenActivity() {
+        if (!state.zenMode) return;
+        document.body.classList.remove('zen-idle');
+        clearTimeout(state.zenIdleTimer);
+        state.zenIdleTimer = setTimeout(() => {
+          if (state.zenMode) document.body.classList.add('zen-idle');
+        }, 3200);
+      }
+
+      window.addEventListener('pointermove', bumpZenActivity, { passive: true });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && state.zenMode) syncWakeLock(true);
+      });
+
+      function setZenMode(enable) {
+        state.zenMode = enable;
+        document.body.classList.toggle('zen-mode', enable);
+        document.body.classList.remove('zen-idle');
+        clearTimeout(state.zenIdleTimer);
+        syncWakeLock(enable);
+        if (enable) {
+          bulletDrawer.classList.remove('open');
+          document.getElementById('btnBulletDrawer').classList.remove('active');
+          document.getElementById('btnBulletDrawer').textContent = '十二之弹 ▴';
+          bumpZenActivity();
+        }
+        resize();
+      }
+
+      // High-Res Commemorative Wallpaper PNG Export (eligrey/FileSaver.js concept)
+      function exportZafkielWallpaper() {
+        try {
+          const out = document.createElement('canvas');
+          out.width = canvas.width;
+          out.height = canvas.height;
+          const octx = out.getContext('2d');
+          octx.drawImage(canvas, 0, 0);
+          const pad = Math.round(Math.min(out.width, out.height) * 0.028);
+          octx.strokeStyle = 'rgba(212, 161, 69, 0.42)';
+          octx.lineWidth = Math.max(1.5, out.width * 0.0012);
+          octx.strokeRect(pad, pad, out.width - pad * 2, out.height - pad * 2);
+          const tsText = document.getElementById('digitalTime').textContent + ' · ' + document.getElementById('digitalDate').textContent;
+          octx.fillStyle = 'rgba(250, 224, 148, 0.78)';
+          octx.font = `600 ${Math.max(14, Math.round(out.height * 0.018))}px "Times New Roman", Georgia, serif`;
+          octx.textAlign = 'right';
+          octx.textBaseline = 'bottom';
+          octx.fillText(`ZAFKIEL · 刻刻帝   ${tsText}`, out.width - pad * 1.6, out.height - pad * 1.4);
+          const triggerDownload = (blob) => {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `zafkiel_clock_${Date.now()}.png`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+          };
+          if (out.toBlob) {
+            out.toBlob((blob) => { if (blob) triggerDownload(blob); }, 'image/png');
+          }
+          const banner = document.getElementById('bulletBanner');
+          document.getElementById('bulletBannerTitle').textContent = '刻刻帝 · 高清壁纸已导出';
+          document.getElementById('bulletBannerSub').textContent = '已合成含实时时间铭文与鎏金边框的 PNG 壁纸';
+          banner.classList.add('visible');
+          clearTimeout(state.bannerHideTimer);
+          state.bannerHideTimer = setTimeout(() => banner.classList.remove('visible'), 3200);
+        } catch (err) {}
+      }
+
+      document.getElementById('btnSaveWallpaper').addEventListener('click', exportZafkielWallpaper);
+      document.getElementById('btnZenMode').addEventListener('click', () => setZenMode(true));
+      document.getElementById('btnExitZen').addEventListener('click', () => setZenMode(false));
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.zenMode) setZenMode(false);
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          exportZafkielWallpaper();
+        } else if (e.key === ' ' && !e.repeat) {
+          e.preventDefault();
+          ensureAudio();
+          triggerBullet(7); // Space -> Zayin Time Freeze
+        }
+      });
+
+      window.addEventListener('resize', resize);
+      // Start with bullet drawer closed so the ornate Zafkiel clock takes full center stage
+      document.getElementById('btnBulletDrawer').classList.remove('active');
+      resize();
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
